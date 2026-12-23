@@ -176,6 +176,26 @@ def test_session_renewed(client, token, redis):
     assert 1700 < get_ttl(redis, token) <= 1800
 
 
+def test_background_request_does_not_renew(client, token, redis):
+    """A page that only refreshes itself isn't used by anyone."""
+
+    async def set_ttl(cache, ttl):
+        (key,) = await cache.keys('common:admin-session:*')
+        await cache.expire(key, ttl)
+
+    async def get_ttl(cache):
+        (key,) = await cache.keys('common:admin-session:*')
+        return await cache.ttl(key)
+
+    redis(set_ttl, 60)
+    headers = {'Admin-Background': '1'}
+    assert client.get(URL, headers=headers).status_code == status.HTTP_200_OK
+    assert redis(get_ttl) <= 60
+
+    assert client.get(URL).status_code == status.HTTP_200_OK
+    assert redis(get_ttl) > 60
+
+
 def test_session_max_age(client, token, redis):
     set_started(redis, token, 43_100)
     assert client.get(URL).status_code == status.HTTP_200_OK

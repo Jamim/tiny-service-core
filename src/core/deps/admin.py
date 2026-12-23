@@ -6,6 +6,9 @@ import core
 from ..admin import ADMIN_SESSION_COOKIE, AdminSession, load_admin_session
 from .cache import Cache
 
+# sent with requests a page makes by itself, which don't prolong a session
+ADMIN_BACKGROUND_HEADER = 'Admin-Background'
+
 SAFE_METHODS = {'GET', 'HEAD', 'OPTIONS'}
 
 
@@ -23,7 +26,12 @@ def verify_admin_origin(request: Request) -> None:
 
 async def get_admin(request: Request, cache: Cache) -> AdminSession:
     token = request.cookies.get(ADMIN_SESSION_COOKIE)
-    admin = await load_admin_session(cache, token) if token else None
+    is_used = ADMIN_BACKGROUND_HEADER not in request.headers
+    admin = (
+        await load_admin_session(cache, token, is_used=is_used)
+        if token
+        else None
+    )
     if admin is None:
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED, 'ADMIN_SESSION_REQUIRED'

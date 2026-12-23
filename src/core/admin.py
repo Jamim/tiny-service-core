@@ -44,8 +44,10 @@ async def create_admin_session(cache: Redis, admin_id: int, name: str) -> str:
     return token
 
 
-async def load_admin_session(cache: Redis, token: str) -> AdminSession | None:
-    """Return the session of a token and prolongs it."""
+async def load_admin_session(
+    cache: Redis, token: str, *, is_used: bool = True
+) -> AdminSession | None:
+    """Return the session of a token, and prolong it if it's used."""
     token_hash = get_key_hash(token)
     key = session_key(token_hash)
     value = await cache.get(key)
@@ -58,8 +60,9 @@ async def load_admin_session(cache: Redis, token: str) -> AdminSession | None:
         await cache.delete(key)
         return None
 
-    # EXPIRE doesn't recreate a session that has just been ended
-    await cache.expire(key, min(ADMIN_SESSION_IDLE_TTL, int(time_left)))
+    if is_used:
+        # EXPIRE doesn't recreate a session that has just been ended
+        await cache.expire(key, min(ADMIN_SESSION_IDLE_TTL, int(time_left)))
 
     return AdminSession(
         id=session['id'], name=session['name'], token_hash=token_hash
