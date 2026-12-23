@@ -1,19 +1,24 @@
 import asyncio
 import json
 import time
+from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 import pytest
 from fakeredis import FakeAsyncRedis, FakeServer
-from fastapi import status
+from fastapi import HTTPException, status
 from fastapi.testclient import TestClient
 
 from core import get_key_hash, make_app, settings
 from core.admin import (
     ADMIN_SESSION_COOKIE,
+    AdminSession,
+    confirm_admin_action,
     create_admin_session,
     end_admin_session,
     end_all_admin_sessions,
+    log_admin_event,
+    use_admin_confirmation,
 )
 from core.deps import Admin
 
@@ -213,3 +218,52 @@ def test_not_mounted_without_origin(api, origin):
 
     response = TestClient(app).get(URL)
     assert response.status_code == status.HTTP_404_NOT_FOUND
+
+
+def make_session(token_hash):
+    return AdminSession(id=1, name='Alice', token_hash=token_hash)
+
+
+def assert_code_required(redis, session):
+    with pytest.raises(HTTPException) as exc_info:
+        redis(use_admin_confirmation, session, 'maintenance-on')
+
+    assert exc_info.value.status_code == status.HTTP_403_FORBIDDEN
+    assert exc_info.value.detail == 'CODE_REQUIRED'
+
+
+def test_confirmation_works_once(redis):
+    session = make_session('foo')
+    redis(confirm_admin_action, session, 'maintenance-on')
+
+    redis(use_admin_confirmation, session, 'maintenance-on')
+    assert_code_required(redis, session)
+
+
+def test_confirmation_is_per_session(redis):
+    redis(confirm_admin_action, make_session('foo'), 'maintenance-on')
+    assert_code_required(redis, make_session('bar'))
+
+
+def test_confirmation_expires(redis):
+    redis(confirm_admin_action, make_session('foo'), 'maintenance-on')
+
+    async def get_ttl(cache):
+        return await cache.ttl('common:admin-confirm:foo:maintenance-on')
+
+    assert 0 < redis(get_ttl) <= 120
+
+
+def test_log_admin_event(capsys):
+    log_admin_event('maintenance_on', 1, reason='Оновлення\nDB')
+
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 1
+    event = json.loads(lines[0])
+    logged_at = datetime.fromisoformat(event.pop('time'))
+    assert abs(datetime.now(UTC) - logged_at) < timedelta(minutes=1)
+    assert event == {
+        'event': 'maintenance_on',
+        'admin_id': 1,
+        'reason': 'Оновлення\nDB',
+    }
