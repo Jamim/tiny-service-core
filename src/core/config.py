@@ -22,6 +22,9 @@ class AppSettings(BaseSettings):
 
     app_client_key_hashes: Annotated[list[str], NoDecode] = []
 
+    # admin APIs are only added when it's set
+    admin_origin: str | None = None
+
     @field_validator('app_client_key_hashes', mode='before')
     @classmethod
     def split_hashes(cls, hashes: str | list[str]) -> list[str]:

@@ -59,6 +59,7 @@ def test_verify_client(settings, api, headers, status_code, json):
 @patch.dict(
     sys.modules,
     {
+        'core.deps.admin': None,
         'core.deps.cache': None,
         'core.deps.db': None,
         'core.deps.http_client': None,
@@ -81,6 +82,7 @@ def test_deps_init_no_optional():
         'UserIP',
     ]
 
+    assert not hasattr(deps, 'Admin')
     assert not hasattr(deps, 'Cache')
     assert not hasattr(deps, 'Session')
     assert not hasattr(deps, 'HTTPClient')

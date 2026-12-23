@@ -29,12 +29,19 @@ def make_app(**kwargs: Any) -> FastAPI:
     add_router(app, 'public', f'/api/v1/{slug}')
     add_router(app, 'internal', f'/internal/{slug}', [VerifyClient])
 
+    if settings.admin_origin:
+        from .deps.admin import VerifyAdmin, VerifyAdminOrigin
+
+        prefix = f'/api/v1/admin/{slug}'
+        add_router(app, 'admin_open', prefix, [VerifyAdminOrigin])
+        add_router(app, 'admin', prefix, [VerifyAdminOrigin, VerifyAdmin])
+
     return app
 
 
 def add_router(
     app: FastAPI,
-    router_type: Literal['public', 'internal'],
+    router_type: Literal['public', 'internal', 'admin', 'admin_open'],
     prefix: str,
     dependencies: list[params.Depends] | None = None,
 ) -> None:

@@ -16,6 +16,13 @@ else:
     __all__.append('Cache')
 
 try:
+    from .admin import Admin
+except ImportError:
+    pass
+else:
+    __all__.append('Admin')
+
+try:
     from .db import Session
 except ImportError:
     pass
