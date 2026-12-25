@@ -74,6 +74,7 @@ lint = [
     "ruff",
 ]
 test = [
+    "fakeredis",
     "pytest",
     "pytest-cov",
     "pytest-env",

@@ -23,6 +23,7 @@ def test_settings():
     assert settings.app_port == 8080
 
     assert settings.app_client_key_hashes == []
+    assert settings.admin_origin is None
 
     assert settings.sentry_dsn is None
     assert type(settings.traces_sample_rate) is float

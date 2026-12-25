@@ -62,3 +62,25 @@ Current version glues together these components:
 [httpx2]: https://httpx2.pydantic.dev
 
 [installing-extras]: https://packaging.python.org/en/latest/tutorials/installing-packages/#installing-extras
+
+## Admin API
+
+With the `cache` extra, a service can have an API for administrators.
+It's added under `/api/v1/admin/<APP_NAME>` when `ADMIN_ORIGIN` is set,
+for example to `https://admin.example.com`. `app/api/__init__.py` may define:
+
+  - `add_admin_api(router)`: every request needs an administrator's session
+  - `add_admin_open_api(router)`: no session is needed, meant for signing in
+
+Both refuse changes requested by pages of any other origin.  
+A session ends after 30 minutes without requests, or 12 hours after signing in.
+Requests with an `Admin-Background` header, which a page makes by itself,
+don't prolong it.
+
+With `ADMIN_ORIGIN` set, Sentry gets no request bodies and local variables,
+as they may hold passwords and codes. Set it only for services that have an
+admin API.
+
+An endpoint gets the current administrator from the `core.deps.Admin`
+dependency. `core.admin` contains functions to start and end sessions,
+to require a fresh code for an important action, and to log events.
